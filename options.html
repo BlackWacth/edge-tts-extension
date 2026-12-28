@@ -63,10 +63,17 @@
       select {
         flex: 1;
         min-width: 0;
-        padding: 6px 16px 6px 8px;
+        -webkit-appearance: none;
+        appearance: none;
+        padding: 6px 36px 6px 8px;
         border: 1px solid var(--border);
         border-radius: 6px;
-        background: transparent;
+        /* 原生箭头贴边且不受 padding 控制 → 关掉原生外观，用背景 SVG 箭头距右边 16px */
+        background-color: transparent;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%236b7280' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+        background-repeat: no-repeat;
+        background-position: right 16px center;
+        background-size: 12px 12px;
         color: var(--text);
         font: inherit;
         font-size: 13px;
