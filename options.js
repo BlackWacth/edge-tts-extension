@@ -27,6 +27,7 @@ const $ = (id) => document.getElementById(id);
 const slider = $("rate");
 const rateVal = $("rateVal");
 const resetBtn = $("reset");
+const resetVoiceBtn = $("resetVoice");
 const voiceSel = $("voice");
 const previewBtn = $("preview");
 const showAll = $("showAll");
@@ -151,6 +152,13 @@ voiceSel.addEventListener("change", () => {
 });
 
 showAll.addEventListener("change", buildVoiceOptions);
+
+resetVoiceBtn.addEventListener("click", () => {
+  currentVoice = DEFAULT_VOICE;
+  buildVoiceOptions();
+  chrome.storage.sync.set({ voice: DEFAULT_VOICE });
+  showVoiceHint(`已恢复默认音色：${ZH_NAMES[DEFAULT_VOICE] || DEFAULT_VOICE}`);
+});
 
 // ---- 试听 ----
 previewBtn.addEventListener("click", async () => {
