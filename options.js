@@ -34,6 +34,9 @@ const showAll = $("showAll");
 const voiceHint = $("voiceHint");
 const HINT_DEFAULT = voiceHint.textContent;
 
+// 页面底部显示扩展版本号（取自 manifest）
+$("version").textContent = `划词朗读 (Edge TTS) · v${chrome.runtime.getManifest().version}`;
+
 let allVoices = FALLBACK_ZH.map((id) => ({
   id,
   label: ZH_NAMES[id] || id,
