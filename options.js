@@ -192,9 +192,10 @@ previewBtn.addEventListener("click", async () => {
   }
 });
 
-// 播放状态回报（来自 offscreen，经 background 广播）
+// 播放状态回报（来自 offscreen，经 background 广播）；只关心单段试听，忽略长文队列
 chrome.runtime.onMessage.addListener((msg) => {
-  if (!msg || msg.type !== "STATE") return;
+  if (!msg || msg.type !== "STATE" || msg.mode === "queue") return;
+  if (msg.ctx && msg.ctx !== "ext") return;
   if (msg.playing) {
     // 只关心自己发起的试听，忽略网页划词朗读的状态
     if (!expectPreview && !previewing) return;

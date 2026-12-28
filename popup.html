@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>划词朗读</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        width: 240px;
+        background: #ffffff;
+        color: #1f2328;
+        font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC",
+          "Microsoft YaHei", sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #1f232a;
+          color: #e6e8eb;
+        }
+      }
+      main {
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      h1 {
+        font-size: 14px;
+        margin: 0 0 4px;
+      }
+      button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        text-align: center;
+      }
+      button:hover {
+        border-color: #2563eb;
+        color: #2563eb;
+      }
+      button.primary {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #fff;
+      }
+      button.primary:hover {
+        filter: brightness(1.08);
+        color: #fff;
+      }
+      .row {
+        display: flex;
+        gap: 6px;
+      }
+      .row button {
+        flex: 1;
+      }
+      .hint {
+        min-height: 16px;
+        font-size: 11px;
+        color: #6b7280;
+      }
+      .hint.error {
+        color: #dc2626;
+      }
+      .ver {
+        margin-top: 2px;
+        text-align: center;
+        font-size: 11px;
+        color: #9aa1ac;
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>划词朗读</h1>
+      <button id="btnPage" type="button" class="primary">朗读本页正文</button>
+      <button id="btnSel" type="button">朗读选中的文字</button>
+      <div class="row">
+        <button id="btnPaste" type="button">粘贴长文朗读</button>
+        <button id="btnSettings" type="button">设置</button>
+      </div>
+      <div class="hint" id="hint"></div>
+      <div class="ver" id="ver"></div>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

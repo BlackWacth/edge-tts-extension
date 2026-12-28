@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>粘贴长文朗读 · 划词朗读</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f5f6f8;
+        --card: #ffffff;
+        --text: #1f2328;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --border: #e5e7eb;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #16181d;
+          --card: #1f232a;
+          --text: #e6e8eb;
+          --muted: #9aa1ac;
+          --accent: #3b82f6;
+          --border: #2e3440;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 32px 16px;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.6 system-ui, -apple-system, "Segoe UI", "PingFang SC",
+          "Microsoft YaHei", sans-serif;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 16px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px 18px;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        min-height: 320px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        line-height: 1.7;
+        resize: vertical;
+        outline: none;
+      }
+      textarea:focus {
+        border-color: var(--accent);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 12px;
+        flex-wrap: wrap;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 12px;
+        margin: 8px 0 0;
+      }
+      .hint.error {
+        color: #dc2626;
+      }
+      button {
+        padding: 7px 14px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text);
+        cursor: pointer;
+        font: inherit;
+        font-size: 13px;
+      }
+      button:hover:not(:disabled) {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+      button.primary:hover:not(:disabled) {
+        filter: brightness(1.08);
+        color: #fff;
+      }
+      #status {
+        margin-left: 4px;
+      }
+      .ver {
+        margin-top: 14px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>粘贴长文朗读</h1>
+      <section class="card">
+        <textarea
+          id="text"
+          placeholder="把长文粘贴到这里，点「开始朗读」。&#10;按换行分段，过长的段会按句自动再切分，逐段流式合成播放。"
+          spellcheck="false"
+        ></textarea>
+        <div class="row">
+          <button id="start" type="button" class="primary">开始朗读</button>
+          <button id="pause" type="button" disabled>暂停</button>
+          <button id="stop" type="button" disabled>停止</button>
+          <span class="hint" id="status"></span>
+        </div>
+        <p class="hint" id="meta"></p>
+      </section>
+      <p class="ver" id="ver"></p>
+    </main>
+    <script src="paste.js"></script>
+  </body>
+</html>

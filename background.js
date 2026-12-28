@@ -5,11 +5,10 @@ const EDGE_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
   "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0";
 const UA_RULE_ID = 1;
-
-let lastTabId = null;
-let creating = null;
-let isPreview = false; // 当前播放是否来自设置页「试听」
 const DEFAULT_VOICE = "zh-CN-XiaoxiaoNeural";
+
+let lastTabId = null; // 当前网页播放（划词/整页）所属的 tab，用于回传 STATE
+let creating = null;
 
 // Edge TTS 网关只认 Edge 的 User-Agent（Chrome 自带 UA 会被 403），
 // 且规则只匹配本扩展自己（initiatorDomains = 扩展 id）发往网关的 websocket 请求。
@@ -63,12 +62,37 @@ async function injectIntoExistingTabs() {
   }
 }
 
+function createMenus() {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: "read-selection",
+      title: "朗读选中的文字",
+      contexts: ["selection"],
+    });
+    chrome.contextMenus.create({
+      id: "read-page",
+      title: "朗读本页正文",
+      contexts: ["page"],
+    });
+  });
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   installHeaderRule().catch(() => {});
   injectIntoExistingTabs();
+  createMenus();
 });
 chrome.runtime.onStartup.addListener(() => {
   installHeaderRule().catch(() => {});
+});
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (!tab?.id) return;
+  if (info.menuItemId === "read-selection") {
+    chrome.tabs.sendMessage(tab.id, { type: "READ_SELECTION" }).catch(() => {});
+  } else if (info.menuItemId === "read-page") {
+    chrome.tabs.sendMessage(tab.id, { type: "READ_PAGE" }).catch(() => {});
+  }
 });
 
 async function ensureOffscreen() {
@@ -86,12 +110,29 @@ async function ensureOffscreen() {
     .createDocument({
       url: "offscreen.html",
       reasons: ["AUDIO_PLAYBACK"],
-      justification: "生成并播放划词朗读音频",
+      justification: "生成并播放朗读音频",
     })
     .finally(() => {
       creating = null;
     });
   await creating;
+}
+
+async function readSettings() {
+  const { rate, voice } = await chrome.storage.sync.get({
+    rate: 1,
+    voice: DEFAULT_VOICE,
+  });
+  return {
+    rate: Number(rate) > 0 ? Number(rate) : 1,
+    voice: voice || DEFAULT_VOICE,
+  };
+}
+
+async function toOffscreen(payload) {
+  await ruleReady;
+  await ensureOffscreen();
+  return chrome.runtime.sendMessage({ target: "offscreen", ...payload });
 }
 
 // 设置页改速度 → 实时转发给 offscreen（播放中无需重新合成）
@@ -104,32 +145,26 @@ chrome.storage.onChanged.addListener((changes, area) => {
     .catch(() => {});
 });
 
-// 点击工具栏图标打开设置页
-chrome.action.onClicked.addListener(() => {
-  chrome.runtime.openOptionsPage();
-});
-
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg) return;
+  // 扩展页（设置页/粘贴页等 chrome-extension:// 页面）打开的 tab 也有 sender.tab，
+  // 所以不能只看 sender.tab 判断是不是来自网页内容脚本
+  const senderUrl = sender.url || sender.tab?.url || "";
+  const ctx = senderUrl.startsWith("chrome-extension://") ? "ext" : "page";
+  const fromPage = ctx === "page";
+  if (fromPage && sender.tab?.id != null) lastTabId = sender.tab.id;
 
+  // 单段划词朗读 / 停止
   if (msg.type === "PLAY" || msg.type === "STOP") {
-    if (sender.tab?.id != null) lastTabId = sender.tab.id;
-    isPreview = false;
     (async () => {
       try {
-        await ruleReady;
-        await ensureOffscreen();
-        // offscreen 文档只能访问 chrome.runtime，storage 里的速度/音色由这里读好带过去
-        const { rate, voice } = await chrome.storage.sync.get({
-          rate: 1,
-          voice: DEFAULT_VOICE,
-        });
-        await chrome.runtime.sendMessage({
-          target: "offscreen",
+        const { rate, voice } = await readSettings();
+        await toOffscreen({
           type: msg.type,
           text: msg.text,
-          rate: Number(rate) > 0 ? Number(rate) : 1,
-          voice: voice || DEFAULT_VOICE,
+          rate,
+          voice,
+          ctx,
         });
         sendResponse({ ok: true });
       } catch (e) {
@@ -141,41 +176,67 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   // 设置页「试听」：用指定音色/速度播一句示例
   if (msg.type === "PREVIEW") {
-    isPreview = true;
     (async () => {
       try {
-        await ruleReady;
-        await ensureOffscreen();
-        await chrome.runtime.sendMessage({
-          target: "offscreen",
+        await toOffscreen({
           type: "PLAY",
           text: msg.text,
           rate: Number(msg.rate) > 0 ? Number(msg.rate) : 1,
           voice: msg.voice || DEFAULT_VOICE,
+          ctx: "ext",
         });
         sendResponse({ ok: true });
       } catch (e) {
-        isPreview = false;
         sendResponse({ ok: false, error: e?.message || String(e) });
       }
     })();
     return true;
   }
 
+  // 长文分段朗读开始（整页正文 / 粘贴长文）
+  if (msg.type === "QUEUE_START") {
+    (async () => {
+      try {
+        const { rate, voice } = await readSettings();
+        await toOffscreen({
+          type: "QUEUE_START",
+          segments: msg.segments,
+          index: Number(msg.index) || 0,
+          rate,
+          voice,
+          qid: msg.qid || null,
+          ctx,
+        });
+        sendResponse({ ok: true });
+      } catch (e) {
+        sendResponse({ ok: false, error: e?.message || String(e) });
+      }
+    })();
+    return true;
+  }
+
+  // 队列控制：pause / resume / next / prev / jump / stop
+  if (msg.type === "QUEUE_CTL") {
+    (async () => {
+      try {
+        await toOffscreen({
+          type: "QUEUE_CTL",
+          action: msg.action,
+          index: msg.index,
+          ctx,
+        });
+        sendResponse({ ok: true });
+      } catch (e) {
+        sendResponse({ ok: false, error: e?.message || String(e) });
+      }
+    })();
+    return true;
+  }
+
+  // offscreen 的播放状态回报：只转发给网页内容脚本（扩展页自己直接监听 runtime 消息）
   if (msg.type === "STATE") {
-    // 试听的状态只给设置页（它自己监听 runtime 消息），不回传给网页里的内容脚本
-    if (isPreview) {
-      if (!msg.playing) isPreview = false;
-      return;
-    }
-    if (lastTabId != null) {
-      chrome.tabs
-        .sendMessage(lastTabId, {
-          type: "STATE",
-          playing: msg.playing,
-          error: msg.error,
-        })
-        .catch(() => {});
+    if (msg.ctx === "page" && lastTabId != null) {
+      chrome.tabs.sendMessage(lastTabId, msg).catch(() => {});
     }
   }
 });
