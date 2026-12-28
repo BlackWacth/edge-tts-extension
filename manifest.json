@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "划词朗读 (Edge TTS)",
+  "version": "1.0.1",
+  "description": "选中网页文字，点击悬浮喇叭图标即可在线生成语音并朗读；再次点击停止。设置页可调播放速度。",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage",
+    "offscreen",
+    "scripting",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "<all_urls>",
+    "wss://api.msedgeservices.com/*",
+    "https://api.msedgeservices.com/*",
+    "https://speech.platform.bing.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "action": {
+    "default_title": "划词朗读：点击打开设置"
+  },
+  "options_page": "options.html",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
