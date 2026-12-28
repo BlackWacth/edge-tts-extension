@@ -36,7 +36,7 @@
           "Microsoft YaHei", sans-serif;
       }
       main {
-        max-width: 520px;
+        max-width: 560px;
         margin: 0 auto;
       }
       h1 {
@@ -60,6 +60,20 @@
         gap: 12px;
         margin: 10px 0 6px;
       }
+      select {
+        flex: 1;
+        min-width: 0;
+        padding: 6px 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-size: 13px;
+      }
+      select option {
+        color: initial;
+      }
       input[type="range"] {
         flex: 1;
         accent-color: var(--accent);
@@ -75,6 +89,9 @@
         font-size: 12px;
         margin: 6px 0 0;
       }
+      .hint.error {
+        color: #dc2626;
+      }
       button {
         margin-top: 10px;
         padding: 6px 12px;
@@ -85,10 +102,31 @@
         cursor: pointer;
         font: inherit;
         font-size: 13px;
+        white-space: nowrap;
       }
       button:hover {
         border-color: var(--accent);
         color: var(--accent);
+      }
+      .row button {
+        margin-top: 0;
+      }
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+      button.primary:hover {
+        filter: brightness(1.08);
+        color: #fff;
+      }
+      label.check {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--muted);
+        font-size: 12px;
+        cursor: pointer;
       }
       ol {
         margin: 0;
@@ -102,6 +140,22 @@
   <body>
     <main>
       <h1>划词朗读设置</h1>
+
+      <section class="card">
+        <label for="voice"><strong>音色</strong></label>
+        <div class="row">
+          <select id="voice" aria-label="音色"></select>
+          <button id="preview" type="button" class="primary">试听</button>
+        </div>
+        <label class="check">
+          <input id="showAll" type="checkbox" />
+          显示全部语言（300+ 个音色）
+        </label>
+        <div class="hint" id="voiceHint">
+          试听会使用当前选中的音色和播放速度；新音色在下次点击网页图标时生效。
+        </div>
+      </section>
+
       <section class="card">
         <label for="rate"><strong>播放速度</strong></label>
         <div class="row">
@@ -120,6 +174,7 @@
         </div>
         <button id="reset" type="button">恢复默认 1.0x</button>
       </section>
+
       <section class="card">
         <h2>使用方法</h2>
         <ol>
@@ -127,10 +182,7 @@
           <li>点击图标开始朗读，图标变为停止按钮；再次点击即停止</li>
           <li>按 Esc 或点击页面空白处可隐藏图标</li>
         </ol>
-        <p class="hint">
-          语音：中文女声 · 晓晓（zh-CN-XiaoxiaoNeural），在线合成（Edge
-          TTS，无需 API key）。
-        </p>
+        <p class="hint">在线合成（Edge TTS，无需 API key）。</p>
       </section>
     </main>
     <script src="options.js"></script>

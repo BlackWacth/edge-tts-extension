@@ -158,8 +158,17 @@ export function splitText(text, maxLen = MAX_CHUNK) {
   return out;
 }
 
+const VOICE_RE = /^[a-z]{2,3}-[A-Za-z0-9-]{2,40}$/;
+/** 校验音色名（防止把任意字符串拼进 SSML），不合法则回退默认音色 */
+export function safeVoice(voice) {
+  return typeof voice === "string" && VOICE_RE.test(voice)
+    ? voice
+    : DEFAULT_VOICE;
+}
+
 /** 单次合成一个片段，返回 MP3 字节 */
 async function synthChunkOnce(text, voice = DEFAULT_VOICE, signal) {
+  const useVoice = safeVoice(voice);
   const secMsGec = await generateSecMsGec();
   const connectionId = crypto.randomUUID().replace(/-/g, "");
   const params = new URLSearchParams({
@@ -221,7 +230,7 @@ async function synthChunkOnce(text, voice = DEFAULT_VOICE, signal) {
       const requestId = crypto.randomUUID().replace(/-/g, "");
       const ssml =
         `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>` +
-        `<voice name='${voice}'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>` +
+        `<voice name='${useVoice}'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>` +
         `${escapeXml(text)}</prosody></voice></speak>`;
       const message = [
         `X-RequestId:${requestId}`,
@@ -284,11 +293,12 @@ async function synthChunk(text, voice = DEFAULT_VOICE, signal) {
 
 /** 合成整段文本（自动分片后拼接为一个 MP3），返回 Uint8Array */
 export async function synthText(text, voice = DEFAULT_VOICE, signal) {
+  const useVoice = safeVoice(voice);
   const chunks = splitText(text);
   if (chunks.length === 0) throw new Error("没有可朗读的文本");
   const parts = [];
   for (const chunk of chunks) {
-    const bytes = await synthChunk(chunk, voice, signal);
+    const bytes = await synthChunk(chunk, useVoice, signal);
     if (bytes.byteLength === 0) throw new Error("服务返回了空音频");
     parts.push(bytes);
   }

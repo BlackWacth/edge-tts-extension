@@ -1,9 +1,10 @@
 // Offscreen 文档：负责合成音频（Edge TTS WebSocket）与播放（Audio 元素，可变速）。
-import { synthText } from "./tts.js";
+import { synthText, DEFAULT_VOICE, safeVoice } from "./tts.js";
 
 let audio = null;
 let audioUrl = null;
 let abortCtrl = null;
+let currentVoice = null;
 
 function cleanup() {
   if (abortCtrl) {
@@ -26,12 +27,14 @@ function notify(playing, error) {
   chrome.runtime.sendMessage({ type: "STATE", playing, error }).catch(() => {});
 }
 
-async function play(text, rate) {
+async function play(text, rate, voice) {
   cleanup();
   abortCtrl = new AbortController();
   const { signal } = abortCtrl;
+  const useVoice = safeVoice(voice);
+  currentVoice = useVoice;
   try {
-    const bytes = await synthText(text, undefined, signal);
+    const bytes = await synthText(text, useVoice, signal);
     if (signal.aborted) return;
     audioUrl = URL.createObjectURL(
       new Blob([bytes], { type: "audio/mpeg" })
@@ -59,7 +62,7 @@ async function play(text, rate) {
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg || msg.target !== "offscreen") return;
   if (msg.type === "PLAY") {
-    play(msg.text, Number(msg.rate) || 1);
+    play(msg.text, Number(msg.rate) || 1, msg.voice || DEFAULT_VOICE);
     sendResponse({ ok: true });
   } else if (msg.type === "STOP") {
     cleanup();
@@ -78,6 +81,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       currentTime: audio ? audio.currentTime : null,
       duration: audio && Number.isFinite(audio.duration) ? audio.duration : null,
       rate: audio ? audio.playbackRate : null,
+      voice: currentVoice,
     });
   }
 });

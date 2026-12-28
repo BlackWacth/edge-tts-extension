@@ -8,6 +8,8 @@ const UA_RULE_ID = 1;
 
 let lastTabId = null;
 let creating = null;
+let isPreview = false; // 当前播放是否来自设置页「试听」
+const DEFAULT_VOICE = "zh-CN-XiaoxiaoNeural";
 
 // Edge TTS 网关只认 Edge 的 User-Agent（Chrome 自带 UA 会被 403），
 // 且规则只匹配本扩展自己（initiatorDomains = 扩展 id）发往网关的 websocket 请求。
@@ -112,17 +114,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   if (msg.type === "PLAY" || msg.type === "STOP") {
     if (sender.tab?.id != null) lastTabId = sender.tab.id;
+    isPreview = false;
     (async () => {
       try {
         await ruleReady;
         await ensureOffscreen();
-        // offscreen 文档只能访问 chrome.runtime，storage 里的速度由这里读好带过去
-        const { rate } = await chrome.storage.sync.get({ rate: 1 });
+        // offscreen 文档只能访问 chrome.runtime，storage 里的速度/音色由这里读好带过去
+        const { rate, voice } = await chrome.storage.sync.get({
+          rate: 1,
+          voice: DEFAULT_VOICE,
+        });
         await chrome.runtime.sendMessage({
           target: "offscreen",
           type: msg.type,
           text: msg.text,
           rate: Number(rate) > 0 ? Number(rate) : 1,
+          voice: voice || DEFAULT_VOICE,
         });
         sendResponse({ ok: true });
       } catch (e) {
@@ -132,7 +139,35 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true; // 异步响应
   }
 
+  // 设置页「试听」：用指定音色/速度播一句示例
+  if (msg.type === "PREVIEW") {
+    isPreview = true;
+    (async () => {
+      try {
+        await ruleReady;
+        await ensureOffscreen();
+        await chrome.runtime.sendMessage({
+          target: "offscreen",
+          type: "PLAY",
+          text: msg.text,
+          rate: Number(msg.rate) > 0 ? Number(msg.rate) : 1,
+          voice: msg.voice || DEFAULT_VOICE,
+        });
+        sendResponse({ ok: true });
+      } catch (e) {
+        isPreview = false;
+        sendResponse({ ok: false, error: e?.message || String(e) });
+      }
+    })();
+    return true;
+  }
+
   if (msg.type === "STATE") {
+    // 试听的状态只给设置页（它自己监听 runtime 消息），不回传给网页里的内容脚本
+    if (isPreview) {
+      if (!msg.playing) isPreview = false;
+      return;
+    }
     if (lastTabId != null) {
       chrome.tabs
         .sendMessage(lastTabId, {

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "划词朗读 (Edge TTS)",
-  "version": "1.0.1",
-  "description": "选中网页文字，点击悬浮喇叭图标即可在线生成语音并朗读；再次点击停止。设置页可调播放速度。",
+  "version": "1.1.0",
+  "description": "选中网页文字，点击悬浮喇叭图标即可在线生成语音并朗读；再次点击停止。设置页可选音色（含试听）并调播放速度。",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",

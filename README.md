@@ -1,6 +1,6 @@
 # 划词朗读 (Edge TTS) — Chrome 扩展
 
-选中网页文字 → 选区上方出现蓝色喇叭图标 → 点击在线合成并朗读 → 再次点击停止。设置页可调播放速度（0.5x–3x，播放中实时生效）。
+选中网页文字 → 选区上方出现蓝色喇叭图标 → 点击在线合成并朗读 → 再次点击停止。设置页可选音色（14 个中文音色 + 全部 300+ 语言，带「试听」按钮）并调播放速度（0.5x–3x，播放中实时生效）。
 
 ## 安装（加载已解压的扩展程序）
 
@@ -18,7 +18,7 @@
 - 在任意网页选中文字（≥2 个字），选区上方 8px 处出现喇叭图标（顶部放不下时翻到选区下方）
 - 点击图标开始朗读（图标变为停止方块），再次点击停止
 - 按 Esc 或点击页面空白处隐藏图标
-- 设置页：滑块调播放速度，自动保存，播放中拖动实时变速
+- 设置页：音色下拉框（默认列 14 个中文音色，勾选「显示全部语言」列 309 个），选中即自动保存；点「试听」用当前音色和速度读一句示例，再点停止；速度滑块自动保存，播放中拖动实时变速
 - 本地 `file://` 页面需在 `chrome://extensions` → 本扩展「详情」里打开「允许访问文件网址」
 
 ## 架构
@@ -29,7 +29,7 @@ background.js   消息路由；按需创建 offscreen；用 declarativeNetReques
                 会话规则把本扩展发往网关的 WebSocket 握手 UA 改成 Edge
 offscreen.js    合成（tts.js）+ Audio 播放（playbackRate 变速）
 tts.js          Edge TTS 客户端：Sec-MS-GEC v2 令牌 + WebSocket 协议
-options.html    设置页（速度滑块，chrome.storage.sync）
+options.html    设置页（音色下拉+试听、速度滑块，chrome.storage.sync）
 ```
 
 ## 关键实现说明
@@ -51,6 +51,9 @@ options.html    设置页（速度滑块，chrome.storage.sync）
 - **安装后已开标签页**：`onInstalled` 时用 `chrome.scripting.executeScript` 把 content.js 补注入所有 `http/https/file` 标签页（需 `scripting` 权限 + `<all_urls>` host 权限）；content script 有 `window.__edgeTtsReaderInstalled` 幂等保护。
 - **iframe**：`all_frames: true`，图标显示在各自 frame 视口内。
 - **默认语音**：`zh-CN-XiaoxiaoNeural`（中文女声·晓晓），MP3 24kHz 48kbps。
+- **选音色**：`voice` 存 `chrome.storage.sync.voice`，background 发 PLAY 时与 rate 一起传下去，offscreen 调 `synthText(text, voice)`；音色名在 `tts.js` 用 `safeVoice()` 按 `^[a-z]{2,3}-[A-Za-z0-9-]{2,40}$` 校验后才拼进 SSML（防注入），不合法回退默认音色。
+- **音色列表**：设置页直接 `fetch` `https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list?trustedclienttoken=…`（host_permissions 已含该域名，扩展页不受 CORS 限制），失败则用内置 14 个中文音色回退；中文音色带中文名（晓晓/云希/…）。
+- **试听**：设置页发 `{type:"PREVIEW", text, voice, rate}` → background 转给 offscreen 播 → background 用 `isPreview` 标记抑制 STATE 回传给网页内容脚本；offscreen `STATUS` 额外返回 `voice` 便于排查。
 - 长文本按句切分（≤1200 字/片）顺序合成后拼接为一个 MP3 再播放。
 
 ## 排错
